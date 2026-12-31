@@ -2,23 +2,42 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Guide desk</title>
     <style>
-      body { width: 1100px; margin: 8px; font-size: 11px; color: #999; }
-      td, th { width: 260px; text-align: left; }
+      body { max-width: 720px; margin: 0 auto; padding: 16px; font: 16px/1.5 system-ui, sans-serif; color: #1c1b1f; }
+      select, input, button { font: inherit; min-height: 48px; padding: 0 12px; box-sizing: border-box; }
+      input { width: 10em; }
+      ul { list-style: none; padding: 0; }
+      li { border: 1px solid #767680; border-radius: 8px; padding: 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+      .note { color: #49454f; }
     </style>
   </head>
   <body>
-    <select id="guide">
-      <option value="meera">meera</option>
-      <option value="kabir">kabir</option>
-    </select>
-    <p>Expected income: <span id="income"></span></p>
-    <p>Price <input id="price"> <button id="save">Save</button></p>
-    <table>
-      <thead><tr><th>Customer</th><th>Time</th><th>Price</th><th>Status</th></tr></thead>
-      <tbody id="sessions"></tbody>
-    </table>
+    <h1>Guide desk</h1>
+    <label>Guide
+      <select id="guide">
+        <option value="meera">Meera Joshi</option>
+        <option value="kabir">Kabir Anand</option>
+      </select>
+    </label>
+    <p id="state" role="status">Loading...</p>
+    <button id="retry" hidden>Try again</button>
+    <main id="content" hidden>
+      <p>Expected income: <strong id="income"></strong></p>
+      <form id="priceForm">
+        <label>Price in rupees <input id="price" inputmode="decimal" required></label>
+        <button>Save price</button>
+        <p id="priceMessage" role="status"></p>
+      </form>
+      <h2>Upcoming</h2>
+      <ul id="booked"></ul>
+      <h2>Completed</h2>
+      <ul id="completed"></ul>
+      <h2>Cancelled</h2>
+      <ul id="cancelled"></ul>
+      <p class="note">Times are Indian Standard Time. This page refreshes every 30 seconds.</p>
+    </main>
     <script src="desk.js"></script>
   </body>
 </html>
