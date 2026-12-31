@@ -18,12 +18,13 @@ async function loadDesk() {
 }
 
 async function savePrice() {
-  await fetch('/guides/' + guideSelect.value + '/price', {
+  const response = await fetch('/guides/' + guideSelect.value + '/price', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ pricePaise: Number(priceInput.value) }),
+    body: JSON.stringify({ pricePaise: Math.round(Number(priceInput.value) * 100) }),
   });
-  alert('Done');
+  alert(response.ok ? 'Done' : (await response.json()).message);
+  await loadDesk();
 }
 
 guideSelect.addEventListener('change', loadDesk);

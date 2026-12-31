@@ -1,4 +1,5 @@
 import { client, connect, db, customers, guides, slots, bookings, ledger } from './db.js';
+import { migrate } from './migrate.js';
 
 const HOUR = 60 * 60 * 1000;
 const nextHour = Math.ceil(Date.now() / HOUR) * HOUR;
@@ -7,6 +8,7 @@ const hoursFromNow = (hours) => new Date(nextHour + hours * HOUR);
 await client.connect();
 await db.dropDatabase();
 await connect();
+await migrate();
 
 await guides.insertMany([
   { _id: 'meera', name: 'Meera Joshi', speciality: 'Career guidance', pricePaise: 59900 },
@@ -31,10 +33,10 @@ await slots.insertMany([
 
 // Meera charged Rs 499 when these bookings were made.
 await bookings.insertMany([
-  { _id: 'booking-past', customerId: 'asha', guideId: 'meera', slotId: 'meera-past', status: 'completed', createdAt: hoursFromNow(-96) },
-  { _id: 'booking-soon', customerId: 'asha', guideId: 'meera', slotId: 'meera-soon', status: 'booked', createdAt: hoursFromNow(-72) },
-  { _id: 'booking-upcoming', customerId: 'asha', guideId: 'meera', slotId: 'meera-1', status: 'booked', createdAt: hoursFromNow(-70) },
-  { _id: 'booking-cancelled', customerId: 'ravi', guideId: 'meera', slotId: 'meera-2', status: 'cancelled', createdAt: hoursFromNow(-60) },
+  { _id: 'booking-past', customerId: 'asha', guideId: 'meera', slotId: 'meera-past', status: 'completed', pricePaise: 49900, createdAt: hoursFromNow(-96) },
+  { _id: 'booking-soon', customerId: 'asha', guideId: 'meera', slotId: 'meera-soon', status: 'booked', pricePaise: 49900, createdAt: hoursFromNow(-72) },
+  { _id: 'booking-upcoming', customerId: 'asha', guideId: 'meera', slotId: 'meera-1', status: 'booked', pricePaise: 49900, createdAt: hoursFromNow(-70) },
+  { _id: 'booking-cancelled', customerId: 'ravi', guideId: 'meera', slotId: 'meera-2', status: 'cancelled', pricePaise: 49900, createdAt: hoursFromNow(-60) },
 ]);
 
 await ledger.insertMany([

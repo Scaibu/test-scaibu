@@ -41,6 +41,7 @@ class _HomePageState extends State<HomePage> {
   List<dynamic> guides = [];
   List<dynamic> slots = [];
   List<dynamic> bookings = [];
+  bool busy = false;
 
   Map<String, String> get headers => {
     'x-customer-id': customerId,
@@ -96,10 +97,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> load() async {
+    final customer = customerId;
     try {
       final loadedMe = await get('/me');
       final loadedGuides = await get('/guides');
       final loadedBookings = await get('/bookings');
+      // The customer may have been switched while this was loading.
+      if (!mounted || customer != customerId) return;
       setState(() {
         me = loadedMe as Map<String, dynamic>;
         guides = loadedGuides as List<dynamic>;
@@ -120,32 +124,31 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> book(String slotId) async {
-    final response = await http.post(
-      Uri.parse('$apiOrigin/bookings'),
-      headers: headers,
-      body: jsonEncode({'slotId': slotId}),
-    );
-    if (response.statusCode != 201) {
-      showMessage('Error');
-      return;
-    }
-    showMessage('Done');
-    await load();
-  }
+  Future<void> book(String slotId) => send('/bookings', {'slotId': slotId});
 
-  Future<void> cancel(String bookingId) async {
-    final response = await http.post(
-      Uri.parse('$apiOrigin/bookings/$bookingId/cancel'),
-      headers: headers,
-    );
-    if (response.statusCode != 200) {
-      showMessage('Error');
-      return;
+  Future<void> cancel(String bookingId) => send('/bookings/$bookingId/cancel');
+
+  // One money request at a time, so repeated taps do nothing.
+  Future<void> send(String path, [Map<String, dynamic>? body]) async {
+    if (busy) return;
+    busy = true;
+    try {
+      final response = await http.post(
+        Uri.parse('$apiOrigin$path'),
+        headers: headers,
+        body: body == null ? null : jsonEncode(body),
+      );
+      showMessage(
+        response.statusCode < 300
+            ? 'Done'
+            : '${(jsonDecode(response.body) as Map)['message']}',
+      );
+    } catch (error) {
+      showMessage('No reply from the server. Check your bookings before trying again.');
     }
-    showMessage('Done');
-    final loadedBookings = await get('/bookings');
-    setState(() => bookings = loadedBookings as List<dynamic>);
+    await load();
+    if (guideId != null) await loadSlots(guideId!);
+    busy = false;
   }
 
   void showMessage(String message) {

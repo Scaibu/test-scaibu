@@ -1,4 +1,4 @@
-import { RequestError } from './bookings.js';
+import { RequestError, statusOf } from './bookings.js';
 import { bookings, customers, guides, slots } from './db.js';
 
 export async function getDesk(guideId) {
@@ -14,11 +14,12 @@ export async function getDesk(guideId) {
       customerName: customer.name,
       slotId: slot._id,
       startsAt: slot.startsAt,
-      status: booking.status,
-      pricePaise: guide.pricePaise,
+      status: statusOf(booking, slot),
+      pricePaise: booking.pricePaise,
     };
   }));
-  const expected = sessions.filter((session) => session.status !== 'completed');
+  sessions.sort((a, b) => a.startsAt - b.startsAt);
+  const expected = sessions.filter((session) => session.status === 'booked');
   return {
     guideId,
     name: guide.name,
@@ -29,6 +30,9 @@ export async function getDesk(guideId) {
 }
 
 export async function setPrice(guideId, pricePaise) {
+  if (!Number.isSafeInteger(pricePaise) || pricePaise <= 0) {
+    throw new RequestError(400, 'Price must be a whole number of paise above zero');
+  }
   const result = await guides.updateOne({ _id: guideId }, { $set: { pricePaise } });
   if (result.matchedCount === 0) throw new RequestError(404, 'Guide not found');
   return { guideId, pricePaise };

@@ -4,6 +4,7 @@ import express from 'express';
 import { connect, customers, guides, ledger } from './db.js';
 import { RequestError, cancelBooking, createBooking, listBookings, listSlots } from './bookings.js';
 import { getDesk, setPrice } from './desk.js';
+import { migrate } from './migrate.js';
 
 const app = express();
 const webOrigins = (process.env.WEB_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(',');
@@ -53,7 +54,7 @@ app.get('/bookings', async (req, res) => {
 });
 
 app.post('/bookings', async (req, res) => {
-  res.status(201).json(await createBooking(req.customer._id, req.body?.slotId));
+  res.status(201).json(await createBooking(req.customer._id, req.body?.slotId, req.body?.expectedPricePaise));
 });
 
 app.post('/bookings/:id/cancel', async (req, res) => {
@@ -64,11 +65,15 @@ app.use((error, req, res, next) => {
   if (error instanceof RequestError) {
     return res.status(error.status).json({ message: error.message });
   }
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'The request body is not valid JSON' });
+  }
   console.error(error);
   res.status(500).json({ message: 'Something went wrong' });
 });
 
 await connect();
+await migrate();
 const port = Number(process.env.PORT ?? 8080);
 const host = process.env.HOST ?? '127.0.0.1';
 app.listen(port, host, () => console.log('API is ready on http://' + host + ':' + port));

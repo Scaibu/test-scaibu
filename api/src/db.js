@@ -13,5 +13,9 @@ export const ledger = db.collection('ledger');
 
 export async function connect() {
   await client.connect();
-  await bookings.createIndex({ slotId: 1 }, { unique: true });
+}
+
+// The driver reruns the whole callback after a write conflict, so every check inside is repeated.
+export function transaction(work) {
+  return client.withSession((session) => session.withTransaction(() => work(session)));
 }
