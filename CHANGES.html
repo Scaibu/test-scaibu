@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consultation Desk: what was fixed</title>
+<style>
+body{max-width:900px;margin:0 auto;padding:16px;font:16px/1.55 system-ui,sans-serif;color:#1c1b1f;background:#fff}
+h2{margin-top:32px;border-bottom:2px solid #5b3fa0;padding-bottom:4px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{border:1px solid #c8c5d0;padding:8px;text-align:left;vertical-align:top}
+th{background:#f1eefa}
+</style>
+</head>
+<body>
+<h1>Consultation Desk: what was broken and how it was fixed</h1>
+<p>Covers the customer app (Flutter), the guide desk (web page) and the API with its database.</p>
+
+<h2>1. Reported problems</h2>
+<div class="wrap"><table>
+<tr><th>Problem before</th><th>Cause</th><th>Fix</th><th>Where</th></tr>
+<tr><td>"I paid Rs 499, a different amount came back."</td><td>The booking did not store the price paid; the guide's current price was used.</td><td>Each booking stores the price paid, and every screen and refund uses it.</td><td>API, app, desk</td></tr>
+<tr><td>"I cancelled, so why can nobody book that time?"</td><td>Cancelled bookings still counted as taken, in the slot list and in the unique index.</td><td>Both now ignore cancelled bookings.</td><td>API, database</td></tr>
+<tr><td>"The app said Error, no booking, but my balance went down."</td><td>Money was taken before the booking was saved, as separate steps.</td><td>Booking, debit and wallet entry happen in one transaction: all or nothing.</td><td>API, database</td></tr>
+<tr><td>"I typed 499 and customers were charged Rs 4.99."</td><td>The desk sent rupees; the API expects paise.</td><td>The desk converts to paise and the API rejects invalid prices.</td><td>Desk, API</td></tr>
+<tr><td>Guide's expected income was wrong.</td><td>It used today's price and counted cancelled sessions.</td><td>Only upcoming booked sessions, at the price paid.</td><td>API, desk</td></tr>
+</table></div>
+
+<h2>2. Related faults nobody had reported</h2>
+<ul>
+<li>Repeated taps could send a money request twice. The app now sends one at a time.</li>
+<li>Cancel now runs in a transaction and refuses a booking that is already cancelled.</li>
+<li>If the price changed after the customer saw it, nothing is charged.</li>
+<li>Sessions that have started now count as completed.</li>
+<li>A slow reply for the previous customer or guide could overwrite the screen. Old replies are dropped.</li>
+<li>A non-text slot id or broken JSON is rejected with a clear message.</li>
+<li>Existing data is repaired when the API starts: missing prices, held slots, missing or short refunds, and balances that did not match wallet entries.</li>
+</ul>
+
+<h2>3. Screens (app and desk)</h2>
+<div class="wrap"><table>
+<tr><th>Before</th><th>After</th></tr>
+<tr><td>Raw paise and raw timestamps.</td><td>Rupees and Indian Standard Time.</td></tr>
+<tr><td>Tiny grey text; layout did not fit a phone.</td><td>Readable text, large buttons, layout for phone and desktop.</td></tr>
+<tr><td>Booking and cancelling happened on one tap.</td><td>A confirmation shows guide, time and amount.</td></tr>
+<tr><td>Only "Error" or "Done".</td><td>Loading, empty and error messages with retry.</td></tr>
+<tr><td>Desk sessions in one unsorted table.</td><td>Upcoming first in time order; completed and cancelled separate.</td></tr>
+<tr><td>No wallet history; manual reload.</td><td>Wallet history in the app and automatic refresh.</td></tr>
+</table></div>
+
+<h2>4. New: rescheduling</h2>
+<ul>
+<li>Move a booking to a free slot with the same guide, at no extra charge.</li>
+<li>Allowed until two hours before the start, at most two times; the new slot must be at least two hours away.</li>
+<li>A taken slot returns 409. The guide desk shows "Moved from".</li>
+</ul>
+
+<h2>Checks</h2>
+<p><code>npm test</code> in <code>api</code>: 9 tests, 9 passed. These test the API and data repair; the app and desk screens have no automated tests.</p>
+</body>
+</html>
