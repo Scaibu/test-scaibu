@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import { connect, customers, guides, ledger } from './db.js';
-import { RequestError, cancelBooking, createBooking, listBookings, listSlots } from './bookings.js';
+import { RequestError, cancelBooking, createBooking, listBookings, listSlots, rescheduleBooking } from './bookings.js';
 import { getDesk, setPrice } from './desk.js';
 import { migrate } from './migrate.js';
 
@@ -59,6 +59,10 @@ app.post('/bookings', async (req, res) => {
 
 app.post('/bookings/:id/cancel', async (req, res) => {
   res.json(await cancelBooking(req.customer._id, req.params.id));
+});
+
+app.post('/bookings/:id/reschedule', async (req, res) => {
+  res.json(await rescheduleBooking(req.customer._id, req.params.id, req.body?.slotId));
 });
 
 app.use((error, req, res, next) => {

@@ -123,6 +123,48 @@ test('bad input and a changed price are refused without charging', () => withApi
   assert.equal(await balance('asha'), 200000);
 }));
 
+const move = (customer, id, slotId) => api(customer, `/bookings/${id}/reschedule`, { slotId });
+const book = async (customer, slotId) => (await api(customer, '/bookings', { slotId })).body.id;
+
+test('racing moves and bookings never share a slot or touch the wallet', () => withApi(async () => {
+  const [mine, theirs] = [await book('asha', 'a'), await book('ravi', 'b')];
+  assert.deepEqual(statuses(await Promise.all([move('asha', mine, 'c'), move('ravi', theirs, 'c')])), [200, 409]);
+  const rows = await data.bookings.find().toArray();
+  assert.equal(new Set(rows.map((row) => row.slotId)).size, 2);
+  const [move2, taken] = await Promise.all([move('asha', mine, 'd'), api('ravi', '/bookings', { slotId: 'd' })]);
+  assert.equal([move2.status === 200, taken.status === 201].filter(Boolean).length, 1);
+  assert.equal(await data.ledger.countDocuments({ type: 'refund' }), 0);
+}));
+
+test('repeated taps use one move, and moves stop at two', () => withApi(async () => {
+  const id = await book('asha', 'a');
+  const taps = await Promise.all([1, 2, 3].map(() => move('asha', id, 'b')));
+  assert.deepEqual(statuses(taps), [200, 200, 200]);
+  assert.equal(taps[0].body.movesLeft, 1);
+  await data.guides.updateOne({ _id: 'meera' }, { $set: { pricePaise: 99900 } });
+  assert.equal((await move('asha', id, 'c')).body.pricePaise, PRICE);
+  assert.equal((await move('asha', id, 'd')).status, 409);
+  assert.equal((await move('ravi', id, 'd')).status, 404);
+  assert.equal((await move('asha', id, { $ne: null })).status, 400);
+  assert.equal(await balance('asha'), 200000 - PRICE);
+  assert.equal((await api('asha', '/guides/meera/desk')).body.sessions[0].previousStartsAt !== null, true);
+}));
+
+test('a move racing a cancel ends cancelled with one refund', () => withApi(async () => {
+  const id = await book('asha', 'a');
+  await Promise.all([move('asha', id, 'b'), api('asha', `/bookings/${id}/cancel`, {})]);
+  assert.equal((await data.bookings.findOne({ _id: id })).status, 'cancelled');
+  assert.equal(await balance('asha'), 200000);
+  assert.equal((await move('asha', id, 'c')).status, 409);
+}));
+
+test('a session close to its start cannot be moved, and nothing moves into one', () => withApi(async () => {
+  const id = await book('asha', 'a');
+  assert.equal((await move('asha', id, 'soon')).status, 409);
+  await data.slots.updateOne({ _id: 'a' }, { $set: { startsAt: at(1) } });
+  assert.equal((await move('asha', id, 'b')).status, 409);
+}));
+
 test('old data is repaired on start, and a second start changes nothing', async () => {
   await data.bookings.createIndex({ slotId: 1 }, { unique: true });
   const booking = (_id, slotId, status) => ({ _id, customerId: 'asha', guideId: 'meera', slotId, status, createdAt: new Date() });

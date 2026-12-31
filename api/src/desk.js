@@ -16,6 +16,7 @@ export async function getDesk(guideId) {
       startsAt: slot.startsAt,
       status: statusOf(booking, slot),
       pricePaise: booking.pricePaise,
+      previousStartsAt: booking.moves?.at(-1)?.fromStartsAt ?? null,
     };
   }));
   sessions.sort((a, b) => a.startsAt - b.startsAt);

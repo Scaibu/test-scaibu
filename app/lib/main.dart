@@ -249,6 +249,59 @@ class _HomePageState extends State<HomePage> {
     await send('/bookings/${booking['id']}/cancel');
   }
 
+  Future<void> reschedule(dynamic booking) async {
+    if (busy) return;
+    setState(() => busy = true);
+    List<dynamic>? open;
+    try {
+      final all = await get('/guides/${booking['guideId']}/slots');
+      open = (all as List<dynamic>)
+          .where((s) => s['available'] == true)
+          .toList();
+    } catch (_) {
+      showMessage('Could not load slots. Please try again.');
+    }
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (open == null) return;
+    final slot = await showDialog<dynamic>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Move session with ${booking['guideName']}'),
+        children: [
+          if (open!.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('No other slots are free right now.'),
+            ),
+          for (final s in open)
+            SimpleDialogOption(
+              padding: const EdgeInsets.all(16),
+              onPressed: () => Navigator.pop(context, s),
+              child: Text(ist(s['startsAt'] as String)),
+            ),
+          SimpleDialogOption(
+            padding: const EdgeInsets.all(16),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Go back'),
+          ),
+        ],
+      ),
+    );
+    if (slot == null || !mounted) return;
+    final agreed = await confirm(
+      'Move this session?',
+      'Guide: ${booking['guideName']}\n'
+          'From: ${ist(booking['startsAt'] as String)}\n'
+          'To: ${ist(slot['startsAt'] as String)}\n'
+          'Amount: no extra charge. You keep the ${rupees(booking['pricePaise'] as int)} you paid.\n'
+          'Moves left after this one: ${(booking['movesLeft'] as int) - 1}',
+      'Move',
+    );
+    if (!agreed) return;
+    await send('/bookings/${booking['id']}/reschedule', {'slotId': slot['id']});
+  }
+
   // One money request at a time, so repeated taps do nothing.
   Future<void> send(String path, [Map<String, dynamic>? body]) async {
     if (busy) return;
@@ -367,7 +420,22 @@ class _HomePageState extends State<HomePage> {
     Text('${booking['guideName']} · ${booking['status']}'),
     Text(ist(booking['startsAt'] as String)),
     Text('Paid ${rupees(booking['pricePaise'] as int)}'),
+    if (booking['previousStartsAt'] != null)
+      Text('Moved from ${ist(booking['previousStartsAt'] as String)}'),
     if (booking['status'] == 'booked')
+      Text(
+        booking['canCancel'] == true
+            ? 'Cancel for a full refund, or move at no charge, until '
+                  '${ist(booking['changeableUntil'] as String)}. '
+                  'Moves left: ${booking['movesLeft']}.'
+            : 'Starts in less than two hours, so it can no longer be changed.',
+      ),
+    if (booking['canReschedule'] == true)
+      FilledButton.tonal(
+        onPressed: busy ? null : () => reschedule(booking),
+        child: const Text('Move to another time'),
+      ),
+    if (booking['canCancel'] == true)
       OutlinedButton(
         onPressed: busy ? null : () => cancel(booking),
         child: const Text('Cancel'),

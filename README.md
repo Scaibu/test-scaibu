@@ -64,5 +64,23 @@ Send `x-customer-id: asha` or `x-customer-id: ravi` with customer requests. Guid
 | `GET /bookings` | List the customer's bookings |
 | `POST /bookings` with `{"slotId": "..."}` | Book a slot and pay from the wallet |
 | `POST /bookings/:id/cancel` | Cancel a booking and refund it |
+| `POST /bookings/:id/reschedule` with `{"slotId": "..."}` | Move a booking to another slot with the same guide |
+
+`POST /bookings` also accepts `expectedPricePaise`. If the guide's price differs, nothing is charged and the reply is 409.
+
+Cancelling and moving are allowed until two hours before the start. A booking keeps the price paid, can be moved twice, and can only move to a free slot with the same guide that starts at least two hours from now.
+
+## Existing data
+
+On every start the API repairs data written by the earlier version: it records the price paid on each booking, frees slots held by cancelled bookings, refunds charges that never became a booking or were refunded short, and makes each balance equal its wallet entries. It never takes money back; over-refunds are only logged as `Repair:` warnings. Stop any copy of the old API first and back up the database.
+
+## Tests
+
+```sh
+cd api
+npm test
+```
+
+The tests start their own temporary database and API, so they do not touch your data.
 
 Money is stored in paise, so 59900 means Rs 599. Times are stored in UTC.

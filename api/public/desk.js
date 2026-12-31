@@ -41,7 +41,9 @@ function render(desk) {
 }
 
 function sessionItem(session) {
-  return item([ist(session.startsAt), session.customerName + ' · ' + rupees(session.pricePaise)]);
+  const lines = [ist(session.startsAt), session.customerName + ' · ' + rupees(session.pricePaise)];
+  if (session.previousStartsAt) lines.push('Moved from ' + ist(session.previousStartsAt));
+  return item(lines);
 }
 
 function item(lines) {
