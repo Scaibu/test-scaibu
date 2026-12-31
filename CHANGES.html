@@ -3,21 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Consultation Desk: what was fixed</title>
+<title>Consultation Desk fixes</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
 <style>
-body{max-width:900px;margin:0 auto;padding:16px;font:16px/1.55 system-ui,sans-serif;color:#1c1b1f;background:#fff}
-h2{margin-top:32px;border-bottom:2px solid #5b3fa0;padding-bottom:4px}
-.wrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:560px}
-th,td{border:1px solid #c8c5d0;padding:8px;text-align:left;vertical-align:top}
-th{background:#f1eefa}
+/* layout: one reading column; diagrams and call stacks scroll inside their own box */
+:root{--bg:#f7f8fa;--panel:#fff;--ink:#16202b;--mute:#566474;--line:#c9d1da;--accent:#0b6e69;--bad:#a83232;--display:"Source Serif 4",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#11171d;--panel:#19222b;--ink:#e6ecf2;--mute:#a3b1bf;--line:#374552;--accent:#5cc5bd;--bad:#ef8b8b;color-scheme:dark}}
+body{max-width:900px;margin:0 auto;padding:24px 16px 64px;background:var(--bg);color:var(--ink);font:16px/1.6 var(--body)}
+h1,h2{font-family:var(--display);text-wrap:balance;line-height:1.2}h1{font-size:32px}
+h2{margin-top:48px;border-bottom:2px solid var(--accent);padding-bottom:6px}
+a{color:var(--accent)}nav{display:flex;flex-wrap:wrap;gap:16px}
+.wrap,pre{overflow-x:auto}pre{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);padding:12px 16px;font:13px/1.55 var(--mono)}
+table{border-collapse:collapse;width:100%;min-width:560px;background:var(--panel)}th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+figure{margin:0}figcaption{color:var(--mute);font-size:14px;margin-top:8px}svg{width:100%;min-width:640px;height:auto}
+.box{fill:var(--panel);stroke:var(--accent);stroke-width:1.5}.t{fill:var(--ink);font:600 14px var(--body)}.s{fill:var(--mute);font:12px var(--body)}.f{fill:var(--bad);font:12px var(--body)}
+.ln{fill:none;stroke:var(--accent);stroke-width:1.5}.bad{fill:none;stroke:var(--bad);stroke-width:1.5}
 </style>
 </head>
 <body>
-<h1>Consultation Desk: what was broken and how it was fixed</h1>
-<p>Covers the customer app (Flutter), the guide desk (web page) and the API with its database.</p>
-
-<h2>1. Reported problems</h2>
+<h1>Consultation Desk: what was broken and how it works now</h1>
+<p>Customer app, guide desk, API and database.</p>
+<nav><a href="#system">System</a><a href="#fixes">Fixes</a><a href="#flow">Flows</a><a href="#stack">Call stacks</a><a href="#checks">Checks</a></nav>
+<h2 id="system">How the parts connect</h2><pre>Customer app (Flutter, Android and web) --+
+                                          +--> Express API --> MongoDB (replica set, transactions)
+Guide desk (web page at /desk/) ----------+      server.js     customers, guides, slots, bookings, ledger</pre>
+<p>Money is stored in paise and times in UTC. Sign-in is not part of this practice project: the customer is chosen with the <code>x-customer-id</code> header, and the desk routes are open.</p><h2 id="fixes">1. Reported problems</h2>
 <div class="wrap"><table>
 <tr><th>Problem before</th><th>Cause</th><th>Fix</th><th>Where</th></tr>
 <tr><td>"I paid Rs 499, a different amount came back."</td><td>The booking did not store the price paid; the guide's current price was used.</td><td>Each booking stores the price paid, and every screen and refund uses it.</td><td>API, app, desk</td></tr>
@@ -56,7 +66,38 @@ th{background:#f1eefa}
 <li>A taken slot returns 409. The guide desk shows "Moved from".</li>
 </ul>
 
-<h2>Checks</h2>
+<h2 id="flow">Flows</h2><h3>Book a session</h3><figure><div class="wrap"><svg viewBox="0 0 760 526" role="img" aria-label="Every failure inside the transaction rolls back the booking and the money together."><rect x="8" y="8" width="400" height="50" rx="6" class="box"/><text x="20" y="29" class="t">App: book()</text><text x="20" y="48" class="s">Customer confirms guide, time and amount</text><path d="M208 58v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="82" width="400" height="50" rx="6" class="box"/><text x="20" y="103" class="t">App: send()</text><text x="20" y="122" class="s">Blocks a second tap; POST /bookings, 20 s timeout</text><path d="M208 132v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="156" width="400" height="50" rx="6" class="box"/><text x="20" y="177" class="t">API: customer middleware</text><text x="20" y="196" class="s">Looks up x-customer-id</text><path d="M208 206v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 181h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="186" class="f">401 unknown customer</text><rect x="8" y="230" width="400" height="50" rx="6" class="box"/><text x="20" y="251" class="t">createBooking(): transaction starts</text><text x="20" y="270" class="s">Reads slot and guide; checks notice and price</text><path d="M208 280v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 255h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="260" class="f">404, 409 late or price changed</text><rect x="8" y="304" width="400" height="50" rx="6" class="box"/><text x="20" y="325" class="t">Insert booking</text><text x="20" y="344" class="s">Unique index allows one active booking per slot</text><path d="M208 354v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 329h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="334" class="f">409 slot taken</text><rect x="8" y="378" width="400" height="50" rx="6" class="box"/><text x="20" y="399" class="t">Debit wallet, add wallet entry</text><text x="20" y="418" class="s">Debit only if balance is enough</text><path d="M208 428v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 403h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="408" class="f">402 not enough balance</text><rect x="8" y="452" width="400" height="50" rx="6" class="box"/><text x="20" y="473" class="t">Commit, then toResponse()</text><text x="20" y="492" class="s">201; app reloads with load()</text></svg></div><figcaption>Every failure inside the transaction rolls back the booking and the money together.</figcaption></figure><h3>Cancel a booking</h3><figure><div class="wrap"><svg viewBox="0 0 760 452" role="img" aria-label="Cancel refunds exactly what was paid, once."><rect x="8" y="8" width="400" height="50" rx="6" class="box"/><text x="20" y="29" class="t">App: cancel()</text><text x="20" y="48" class="s">Confirms the refund amount</text><path d="M208 58v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="82" width="400" height="50" rx="6" class="box"/><text x="20" y="103" class="t">App: send()</text><text x="20" y="122" class="s">POST /bookings/:id/cancel</text><path d="M208 132v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="156" width="400" height="50" rx="6" class="box"/><text x="20" y="177" class="t">cancelBooking(): transaction starts</text><text x="20" y="196" class="s">Booking must belong to this customer</text><path d="M208 206v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 181h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="186" class="f">404 not found, 409 already cancelled</text><rect x="8" y="230" width="400" height="50" rx="6" class="box"/><text x="20" y="251" class="t">Check state and two hour notice</text><text x="20" y="270" class="s">Status is derived by statusOf()</text><path d="M208 280v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 255h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="260" class="f">409 completed or too late</text><rect x="8" y="304" width="400" height="50" rx="6" class="box"/><text x="20" y="325" class="t">Mark cancelled, refund, add wallet entry</text><text x="20" y="344" class="s">Refund is the price stored on the booking</text><path d="M208 354v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="378" width="400" height="50" rx="6" class="box"/><text x="20" y="399" class="t">Commit, then toResponse()</text><text x="20" y="418" class="s">The slot is free again</text></svg></div><figcaption>Cancel refunds exactly what was paid, once.</figcaption></figure><h3>Move a booking</h3><figure><div class="wrap"><svg viewBox="0 0 760 452" role="img" aria-label="A move changes the slot only; money stays with the booking."><rect x="8" y="8" width="400" height="50" rx="6" class="box"/><text x="20" y="29" class="t">App: reschedule()</text><text x="20" y="48" class="s">Loads free slots, then asks to confirm</text><path d="M208 58v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="82" width="400" height="50" rx="6" class="box"/><text x="20" y="103" class="t">App: send()</text><text x="20" y="122" class="s">POST /bookings/:id/reschedule {slotId}</text><path d="M208 132v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="156" width="400" height="50" rx="6" class="box"/><text x="20" y="177" class="t">rescheduleBooking(): transaction starts</text><text x="20" y="196" class="s">Same slot again returns without using a move</text><path d="M208 206v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 181h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="186" class="f">404 not found, 409 cancelled</text><rect x="8" y="230" width="400" height="50" rx="6" class="box"/><text x="20" y="251" class="t">Check current session</text><text x="20" y="270" class="s">Not completed, notice, fewer than 2 moves</text><path d="M208 280v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 255h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="260" class="f">409 rule broken</text><rect x="8" y="304" width="400" height="50" rx="6" class="box"/><text x="20" y="325" class="t">Check new slot</text><text x="20" y="344" class="s">Same guide, at least two hours away</text><path d="M208 354v22m-5 -7l5 7l5 -7" class="ln"/><path d="M408 329h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="334" class="f">404 or 409</text><rect x="8" y="378" width="400" height="50" rx="6" class="box"/><text x="20" y="399" class="t">Update slotId, record the move</text><text x="20" y="418" class="s">Wallet is not touched; unique index guards the slot</text><path d="M408 403h50m-7 -5l7 5l-7 5" class="bad"/><text x="468" y="408" class="f">409 slot taken</text></svg></div><figcaption>A move changes the slot only; money stays with the booking.</figcaption></figure><h3>API start and data repair</h3><figure><div class="wrap"><svg viewBox="0 0 760 452" role="img" aria-label="Repair never takes money back and is safe to run on every start."><rect x="8" y="8" width="400" height="50" rx="6" class="box"/><text x="20" y="29" class="t">connect()</text><text x="20" y="48" class="s">Open the database</text><path d="M208 58v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="82" width="400" height="50" rx="6" class="box"/><text x="20" y="103" class="t">migrate(): store missing prices</text><text x="20" y="122" class="s">Taken from the original wallet charge</text><path d="M208 132v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="156" width="400" height="50" rx="6" class="box"/><text x="20" y="177" class="t">Replace the slot index</text><text x="20" y="196" class="s">New one ignores cancelled bookings</text><path d="M208 206v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="230" width="400" height="50" rx="6" class="box"/><text x="20" y="251" class="t">settleCharge() for each charge</text><text x="20" y="270" class="s">Refunds charges with no booking or short refunds</text><path d="M208 280v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="304" width="400" height="50" rx="6" class="box"/><text x="20" y="325" class="t">matchWallet() for each customer</text><text x="20" y="344" class="s">Balance equals the sum of wallet entries</text><path d="M208 354v22m-5 -7l5 7l5 -7" class="ln"/><rect x="8" y="378" width="400" height="50" rx="6" class="box"/><text x="20" y="399" class="t">app.listen()</text><text x="20" y="418" class="s">Requests are accepted only after repair</text></svg></div><figcaption>Repair never takes money back and is safe to run on every start.</figcaption></figure><h2 id="stack">Call stacks</h2><h3>Book</h3><pre>main.dart  book(guide, slot)
+  confirm()
+  send(&quot;/bookings&quot;)
+    server.js  app.post(&quot;/bookings&quot;)
+      bookings.js  createBooking()
+        db.js  transaction()
+          slots.findOne, guides.findOne
+          bookings.insertOne
+          customers.updateOne
+          ledger.insertOne
+        toResponse() &gt; statusOf(), hasEnoughNotice()
+    load() &gt; get /me, /guides, /bookings, /ledger, slots</pre><h3>Cancel</h3><pre>main.dart  cancel(booking) &gt; confirm() &gt; send()
+  server.js  app.post(&quot;/bookings/:id/cancel&quot;)
+    bookings.js  cancelBooking() &gt; transaction()
+      bookings.findOne, slots.findOne, statusOf()
+      bookings.updateOne, customers.updateOne, ledger.insertOne
+    toResponse()</pre><h3>Move</h3><pre>main.dart  reschedule(booking)
+  get(&quot;/guides/:id/slots&quot;) &gt; bookings.js listSlots()
+  confirm() &gt; send()
+    server.js  app.post(&quot;/bookings/:id/reschedule&quot;)
+      bookings.js  rescheduleBooking() &gt; transaction()
+        bookings.findOne, slots.findOne (from, to)
+        bookings.updateOne ($set slotId, $push moves)
+      toResponse()</pre><h3>Guide desk</h3><pre>desk.js  loadDesk()  on open, on guide change, every 30 s
+  server.js  GET /guides/:id/desk &gt; desk.js getDesk()
+  render() &gt; sessionItem()
+desk.js  savePrice()  validate, confirm
+  server.js  POST /guides/:id/price &gt; desk.js setPrice()
+  loadDesk()</pre><h3>App start and refresh</h3><pre>main.dart  initState() &gt; start()
+  SharedPreferences (saved server address)
+  load()  numbered request; older replies are dropped
+    get() x 4 or 5 in parallel, 20 s timeout</pre><h2 id="checks">Checks</h2>
 <p><code>npm test</code> in <code>api</code>: 9 tests, 9 passed. These test the API and data repair; the app and desk screens have no automated tests.</p>
 </body>
 </html>
